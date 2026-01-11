@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Switch It Up! Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Bangers&family=Open+Sans:wght@400;700&display=swap');
+
+        :root {
+            --chaos-yellow: #FFD700;
+            --chaos-red: #FF4500;
+            --chaos-blue: #1E90FF;
+        }
+
+        body {
+            font-family: 'Open Sans', sans-serif;
+            background-color: #121212;
+            color: white;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .chaos-font {
+            font-family: 'Bangers', cursive;
+            letter-spacing: 2px;
+        }
+
+        .card-container {
+            perspective: 1000px;
+        }
+
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+            transform-style: preserve-3d;
+        }
+
+        .card-flipped {
+            transform: rotateY(180deg);
+        }
+
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            border-radius: 1rem;
+            border: 4px solid white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.5);
+            overflow: hidden;
+        }
+
+        .card-front {
+            transform: rotateY(180deg);
+            background-color: white;
+        }
+
+        .card-back-action {
+            background: linear-gradient(135deg, #431407 0%, #9a3412 100%);
+            justify-content: center;
+        }
+        .card-back-rule {
+            background: linear-gradient(135deg, #2e1065 0%, #581c87 100%);
+            justify-content: center;
+        }
+
+        .active-rule-mini {
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            width: 150px;
+            height: 200px;
+            background: white;
+            overflow: hidden;
+        }
+
+        @keyframes popIn {
+            from { transform: scale(0.5); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .player-row {
+            transition: all 0.3s ease;
+        }
+
+        .player-frozen {
+            opacity: 0.5;
+            background-color: #1e293b !important;
+            border-color: #38bdf8 !important;
+            transform: scale(0.98);
+        }
+
+        .color-trigger {
+            cursor: pointer;
+            transition: background-color 0.1s;
+        }
+        
+        .score-btn {
+            line-height: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s;
+        }
+
+        .btn-disabled {
+            opacity: 0.4;
+            cursor: not-allowed !important;
+            filter: grayscale(0.5);
+        }
+
+        #toast {
+            visibility: hidden;
+            min-width: 250px;
+            background-color: #333;
+            color: #fff;
+            text-align: center;
+            border-radius: 50px;
+            padding: 16px;
+            position: fixed;
+            z-index: 100;
+            left: 50%;
+            bottom: 30px;
+            transform: translateX(-50%);
+            font-weight: bold;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            border: 2px solid #FFD700;
+        }
+
+        #toast.show {
+            visibility: visible;
+            animation: fadein 0.5s, fadeout 0.5s 2.5s;
+        }
+
+        .info-btn {
+            cursor: pointer;
+            transition: all 0.2s;
+            animation: pulse-yellow 2s infinite;
+        }
+
+        @keyframes pulse-yellow {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 215, 0, 0.4); }
+            70% { transform: scale(1.1); box-shadow: 0 0 0 10px rgba(255, 215, 0, 0); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 215, 0, 0); }
+        }
+
+        .tooltip-overlay, .reset-overlay, .mechanics-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.9);
+            z-index: 500;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            backdrop-filter: blur(10px);
+        }
+
+        .tooltip-card, .reset-card, .mechanics-card {
+            background: #1e1e1e;
+            border: 3px solid #FFD700;
+            max-width: 500px;
+            width: 100%;
+            border-radius: 24px;
+            padding: 32px;
+            position: relative;
+            box-shadow: 0 0 50px rgba(255, 215, 0, 0.2);
+        }
+
+        .reset-card {
+            border-color: #ef4444;
+            text-align: center;
+        }
+
+        .shake-active {
+            animation: shake 0.5s infinite;
+            animation-iteration-count: 4; 
+        }
+
+        @keyframes shake {
+            0% { transform: translate(1px, 1px) rotate(0deg); }
+            10% { transform: translate(-1px, -2px) rotate(-1deg); }
+            20% { transform: translate(-3px, 0px) rotate(1deg); }
+            30% { transform: translate(3px, 2px) rotate(0deg); }
+            40% { transform: translate(1px, -1px) rotate(1deg); }
+            50% { transform: translate(-1px, 2px) rotate(-1deg); }
+            60% { transform: translate(-3px, 1px) rotate(0deg); }
+            70% { transform: translate(3px, 1px) rotate(-1deg); }
+            80% { transform: translate(-1px, -1px) rotate(1deg); }
+            90% { transform: translate(1px, 2px) rotate(0deg); }
+            100% { transform: translate(1px, -2px) rotate(-1deg); }
+        }
+
+        @keyframes fadein { from {bottom: 0; opacity: 0;} to {bottom: 30px; opacity: 1;} }
+        @keyframes fadeout { from {bottom: 30px; opacity: 1;} to {bottom: 0; opacity: 0;} }
+    </style>
+</head>
+<body class="p-4 md:p-6">
+
+    <!-- Help Tooltip Overlay -->
+    <div id="helpOverlay" class="tooltip-overlay" onclick="toggleHelp()">
+        <div class="tooltip-card" onclick="event.stopPropagation()">
+            <button class="absolute top-4 right-4 text-gray-400 hover:text-white text-2xl" onclick="toggleHelp()">×</button>
+            <h2 class="chaos-font text-3xl text-yellow-400 mb-4 text-center">HOW TO PLAY</h2>
+            <div class="space-y-4 text-gray-200 text-sm leading-relaxed">
+                <p><strong class="text-yellow-500">1. Setup:</strong> Add players. All players start the round "Active" (🔥).</p>
+                <p><strong class="text-orange-500">2. Flip Action:</strong> Everyone performs the Action card continuously.</p>
+                <p><strong class="text-purple-500">3. Stack Rules:</strong> Flip Rule cards. Rules <strong>stack</strong>—players must do the Action AND follow all active Rules!</p>
+                <p><strong class="text-sky-500">4. Freeze:</strong> If someone stops or messes up a rule, tap their icon to "Freeze" (❄️) them.</p>
+                <p><strong class="text-red-500">5. Winning a Round:</strong> A round ends and points (+1) are awarded to active players when:
+                   <ul class="list-disc ml-6 mt-1 text-xs">
+                       <li>Only one player is left "Active"</li>
+                       <li>The group decides to end the current challenge</li>
+                       <li>A <span class="font-bold">Reset!</span> card is drawn from the deck</li>
+                   </ul>
+                </p>
+                <p><strong class="text-yellow-400">6. Restart:</strong> After scoring, unfreeze everyone and start a new Action!</p>
+            </div>
+            <button class="w-full mt-6 bg-yellow-500 text-black font-bold py-2 rounded-lg chaos-font text-lg shadow-[0_0_15px_rgba(255,215,0,0.5)]" onclick="toggleHelp()">LET'S GO!</button>
+        </div>
+    </div>
+
+    <!-- Mechanics Tooltip Overlay -->
+    <div id="mechanicsOverlay" class="mechanics-overlay" onclick="toggleMechanics()">
+        <div class="mechanics-card" onclick="event.stopPropagation()">
+            <button class="absolute top-4 right-4 text-gray-400 hover:text-white text-2xl" onclick="toggleMechanics()">×</button>
+            <h2 class="chaos-font text-3xl text-sky-400 mb-4 text-center">FREEZE & SCORING</h2>
+            <div class="space-y-4 text-gray-200 text-sm leading-relaxed">
+                <p><span class="text-2xl mr-2">🔥</span> <strong>Active:</strong> Player is in the game. They get points on Resets or manual Scoring.</p>
+                <p><span class="text-2xl mr-2">❄️</span> <strong>Frozen:</strong> Player is temporarily out. They don't get points until the next round begins.</p>
+                <p><span class="text-yellow-500 font-bold uppercase">Pro Tip:</span> Manual "New Round" or "Reset!" cards thaw all frozen players instantly!</p>
+            </div>
+            <button class="w-full mt-6 bg-sky-500 text-white font-bold py-2 rounded-lg chaos-font text-lg shadow-[0_0_15px_rgba(0,191,255,0.4)]" onclick="toggleMechanics()">GOT IT!</button>
+        </div>
+    </div>
+
+    <!-- Reset Pop-up Overlay -->
+    <div id="resetOverlay" class="reset-overlay">
+        <div id="resetCard" class="reset-card">
+            <div class="text-red-500 text-6xl mb-4">🌀</div>
+            <h2 class="chaos-font text-5xl text-red-500 mb-2">SWITCH IT UP!</h2>
+            <p class="text-gray-300 mb-4 uppercase font-bold tracking-widest text-sm">Points Awarded & Everyone Thawed!</p>
+            <p class="text-white mb-8 italic text-lg">"Active players get +1. New round starts now!"</p>
+            <button onclick="confirmResetPopup()" class="w-full bg-red-600 hover:bg-red-500 text-white font-bold py-4 rounded-xl chaos-font text-2xl shadow-2xl border-2 border-white transition transform hover:scale-105 active:scale-95">
+                START NEW ROUND
+            </button>
+        </div>
+    </div>
+
+    <div id="toast">Please add a player first!</div>
+
+    <div class="max-w-[1600px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <div class="lg:col-span-8 space-y-6">
+            <header class="flex flex-wrap justify-between items-center gap-4 mb-2">
+                <div class="flex items-center gap-4">
+                    <div>
+                        <h1 class="chaos-font text-5xl text-yellow-400 italic leading-none">SWITCH IT UP!</h1>
+                        <p class="text-gray-500 font-bold uppercase tracking-widest text-xs">Manager Dashboard</p>
+                    </div>
+                    <button onclick="toggleHelp()" class="info-btn bg-yellow-500 text-black w-8 h-8 rounded-full flex items-center justify-center font-bold shadow-lg mt-[-10px]">
+                        ?
+                    </button>
+                </div>
+                <div class="flex gap-2">
+                    <button id="soundToggle" onclick="toggleSound()" class="bg-gray-800 text-gray-400 hover:text-white px-3 py-2 rounded-full border border-gray-700 text-sm font-bold flex items-center gap-2">
+                        <span id="soundIcon">🔊</span>
+                    </button>
+                    <button id="newRoundBtn" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-6 rounded-full chaos-font text-xl shadow-lg border-2 border-white transition transform active:scale-95 btn-disabled">
+                        NEW ROUND!
+                    </button>
+                </div>
+            </header>
+
+            <div class="flex flex-row justify-center gap-8">
+                <!-- Action Deck -->
+                <div class="flex flex-col items-center gap-3">
+                    <h2 class="chaos-font text-xl text-orange-500 uppercase">Action</h2>
+                    <div class="card-container aspect-[3/4] w-[180px] md:w-[220px]">
+                        <div id="actionCardInner" class="card-inner">
+                            <div class="card-back card-back-action border-orange-500">
+                                <span class="chaos-font text-white text-5xl">?</span>
+                            </div>
+                            <div id="actionCardFront" class="card-front border-orange-600">
+                                <div class="w-full bg-orange-600 py-2 text-center font-bold uppercase text-sm chaos-font text-white">Action</div>
+                                <div class="flex-1 flex items-center justify-center p-4">
+                                    <p id="actionText" class="text-xl font-bold italic text-black text-center"></p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <button id="drawActionBtn" class="w-full max-w-[240px] bg-orange-600 hover:bg-orange-500 py-3 rounded-xl font-bold uppercase shadow-xl transition transform active:scale-95 text-lg chaos-font border-2 border-orange-400 btn-disabled">Flip</button>
+                    <span id="actionCount" class="text-[10px] font-bold text-gray-500 font-sans">Cards Left: 0</span>
+                </div>
+
+                <!-- Rules Deck -->
+                <div class="flex flex-col items-center gap-3">
+                    <h2 class="chaos-font text-xl text-purple-400 uppercase">Rule</h2>
+                    <div class="card-container aspect-[3/4] w-[180px] md:w-[220px]">
+                        <div id="ruleCardInner" class="card-inner">
+                            <div class="card-back card-back-rule border-purple-500">
+                                <span class="chaos-font text-white text-5xl">!</span>
+                            </div>
+                            <div id="ruleCardFront" class="card-front border-purple-600">
+                                <div id="ruleHeader" class="w-full bg-purple-600 py-2 text-center font-bold uppercase text-sm chaos-font text-white">Rule</div>
+                                <div class="flex-1 flex items-center justify-center p-4 text-center">
+                                    <p id="ruleText" class="text-lg font-bold italic text-black"></p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <button id="drawRuleBtn" class="w-full max-w-[240px] bg-purple-600 hover:bg-purple-500 py-3 rounded-xl font-bold uppercase shadow-xl transition transform active:scale-95 text-lg chaos-font border-2 border-purple-400 btn-disabled">Flip</button>
+                    <span id="ruleCount" class="text-[10px] font-bold text-gray-500 font-sans">Cards Left: 0</span>
+                </div>
+            </div>
+
+            <div class="bg-black/40 p-4 rounded-3xl border border-gray-800 min-h-[280px]">
+                <h3 class="chaos-font text-lg mb-4 text-yellow-500 flex justify-between items-center">
+                    <span id="stackTitle" class="cursor-pointer hover:underline">Active Rule Stack</span>
+                    <span id="stackCounter" class="text-xs bg-yellow-500 text-black px-2 py-1 rounded-full font-sans font-bold">0</span>
+                </h3>
+                <div id="ruleStackContainer" class="flex flex-wrap gap-4 pt-2 justify-center"></div>
+            </div>
+        </div>
+
+        <div class="lg:col-span-4 bg-gray-900/50 p-4 md:p-6 rounded-3xl shadow-2xl border-2 border-gray-800 flex flex-col h-fit">
+            <div class="flex items-center justify-center gap-3 mb-6">
+                <h2 class="chaos-font text-3xl text-yellow-400">Leaderboard</h2>
+                <button onclick="toggleMechanics()" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-400 w-5 h-5 rounded-full border border-gray-600">i</button>
+            </div>
+            
+            <div id="playerList" class="space-y-3 mb-6"></div>
+            
+            <div class="border-t border-gray-800 pt-6 space-y-4">
+                <div class="flex gap-2">
+                    <input type="text" id="playerNameInput" placeholder="Add Player..." class="flex-1 bg-black border border-gray-700 rounded-lg p-3 text-sm focus:outline-none focus:border-yellow-500 text-white min-w-0">
+                    <button id="addPlayerBtn" class="bg-green-600 hover:bg-green-500 px-4 rounded-lg font-bold uppercase text-xs">Add</button>
+                </div>
+                <div class="grid grid-cols-2 gap-2 pt-2">
+                    <button id="bulkScoreBtn" class="bg-yellow-600 hover:bg-yellow-500 py-2 rounded-lg font-bold text-[10px] uppercase shadow-md">Winners +1</button>
+                    <button id="resetGameBtn" class="bg-gray-800 hover:bg-gray-700 py-2 rounded-lg font-bold text-[10px] uppercase italic border border-gray-700">Reset All</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <input type="color" id="globalColorPicker" class="hidden">
+
+    <script>
+        const COLORS = {
+            Action: { bg: 'bg-orange-600', border: 'border-orange-600', hex: '#F97316' },
+            Reaction: { bg: 'bg-yellow-500', border: 'border-yellow-500', hex: '#EAB308' },
+            Movement: { bg: 'bg-green-600', border: 'border-green-600', hex: '#16A34A' },
+            Silly: { bg: 'bg-purple-600', border: 'border-purple-600', hex: '#9333EA' },
+            Body: { bg: 'bg-blue-600', border: 'border-blue-600', hex: '#2563EB' },
+            Switch: { bg: 'bg-red-600', border: 'border-red-600', hex: '#DC2626' }
+        };
+
+        const PLAYER_PALETTE = [
+            '#FFD700', '#FF4500', '#1E90FF', '#32CD32', 
+            '#FF69B4', '#9370DB', '#00CED1', '#FFA500', 
+            '#ADFF2F', '#FF1493', '#7B68EE', '#00FA9A'
+        ];
+
+        const DECKS_RAW = {
+            Action: ["Walk in place continuously", "Hop on one foot", "March in a circle", "Spin slowly", "Pretend to fly", "Walk backward", "Tiptoe quietly", "Jump lightly", "Stomp your feet", "Pretend to swim", "Waddle like a penguin", "Act like a robot", "Crawl like a cat", "Walk like a crab", "Sway side to side", "March like a soldier", "Do jumping jacks", "Spin clockwise", "Spin counterclockwise", "Climb a ladder", "Row a boat", "Bounce like a ball", "Wave like a ghost", "Pretend to skate", "Pretend to hula hoop", "Juggle imaginary balls", "Ballerina on tiptoe", "Walk on tightrope", "Make marching sounds", "Dig like a gardener", "Throw invisible ball", "Walk in zigzag", "Swim breaststroke", "Climb a rope", "Walk like a giant", "Tiptoe like a spy", "Paddle a canoe", "Kangaroo hopping", "Swing on monkey bars", "Row a kayak", "Spin arms like windmills", "Yoga stretches", "Row boat backward", "Crawl like a turtle", "Lift weights", "March sideways", "Ride a horse", "Jump hurdles", "Fly like superhero", "Dog running", "Ski in place", "Ice skate in place", "March like a dinosaur", "Swing pirate sword", "Climb a mountain", "Ride a bike", "Row canoe silently", "Paddle kayak quickly", "Gallop like horse", "Walk in robot circle"],
+            Rules: {
+                Reaction: ["Cluck like a chicken if someone jumps", "Funny face when a card is played", "Say 'Boing!' every hop", "Sneeze when someone spins", "Stick out tongue when someone waves", "Silly voice until turn", "Hiccup when someone claps", "Yawn when someone says 'Switch'", "Quack like a duck on 'Go!'", "Wiggle nose every Reaction card", "Drum knees when anyone marches", "Fly like superhero on spin", "Monkey arms when someone hops", "Roar when someone stomps", "Tiptoe spy on toe-touch", "Say 'Who?' at every name", "Funny dance on hand wave", "Eat invisible ice cream on spin", "Flap wings on every draw", "Say 'Boo!' quietly on movements"],
+                Movement: ["Run in place 5s", "Hop left foot 3x", "Spin once", "Touch toes 3x", "Jump twice", "March 5 steps", "Walk backward 3 steps", "Tiptoe 4 steps", "Swim 5 strokes", "Hop like bunny 3x", "Stomp 4x", "Climb ladder 3x", "Arms up/down 3x", "Walk sideways 3 steps", "Skate 3 steps", "Row boat 3 strokes", "Climb rope 3 steps", "March 3 steps", "Ride horse 3 steps", "Jump hurdles 3x"],
+                Silly: ["Talk like pirate", "High-pitched voice", "Low voice", "Sing first word you hear", "Be a robot", "Be a cat", "Be a dog", "Be a superhero", "Be a monster", "Eat invisible spaghetti", "Silly dance 5s", "Ride a unicycle", "Juggle invisible balls", "Hula hoop", "Tiptoe like a spy", "Swim like fish", "Climb a rope", "Row a canoe", "Fly like a bird", "Hop like a kangaroo"],
+                Body: ["Touch toes", "Clap 3x", "Pat head 3x", "Stomp 3x", "Shake hands 3x", "Windmill arms", "Touch knees", "Wiggle fingers", "Wiggle toes", "Stretch arms up", "Stretch legs", "Run in place", "Marching", "Jump rope", "Crawl", "Row a boat", "Swim", "Skate", "Ride horse", "Climb"],
+                Switch: [
+                    "Swap places", "Reverse directions", "Hop and clap", "Skip for 10s", 
+                    "Reset! Clear all current actions/reactions", 
+                    "Reset! Clear all current actions/reactions", 
+                    "Reset! Clear all current actions/reactions", 
+                    "Reset! Clear all current actions/reactions", 
+                    "Reset! Clear all current actions/reactions", 
+                    "Reset! Clear all current actions/reactions", 
+                    "Reset! Clear all current actions/reactions", 
+                    "Reset! Clear all current actions/reactions", 
+                    "Reset! Clear all current actions/reactions", 
+                    "Reset! Clear all current actions/reactions", 
+                    "Wave hands until turn", "Move backward", "Spin like top", "New silly sound", 
+                    "Everyone march 5s", "Switch seats left", "Crawl until turn", "Silly dance in place", 
+                    "Everyone wiggle fingers", "Hop on one foot", "Funny face on spin", "Clap twice before any action", 
+                    "Throw invisible confetti", "Everyone tiptoe", "Swap action with neighbor"
+                ]
+            }
+        };
+
+        let players = JSON.parse(localStorage.getItem('switchPlayersV5')) || [];
+        let ruleStack = JSON.parse(localStorage.getItem('switchRuleStackV5')) || [];
+        
+        let currentActionDeck = [];
+        let currentRulesDeck = [];
+        let currentEditingPlayerId = null;
+        let isActionFlipped = false;
+        let soundEnabled = true;
+
+        // Audio Engine
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playTone(freq, type, duration, vol = 0.1) {
+            if (!soundEnabled) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('soundIcon').innerText = soundEnabled ? '🔊' : '🔇';
+            if (soundEnabled) playTone(440, 'sine', 0.1);
+        }
+
+        function toggleHelp() {
+            const overlay = document.getElementById('helpOverlay');
+            overlay.style.display = (overlay.style.display === 'flex') ? 'none' : 'flex';
+        }
+
+        function toggleMechanics() {
+            const overlay = document.getElementById('mechanicsOverlay');
+            overlay.style.display = (overlay.style.display === 'flex') ? 'none' : 'flex';
+        }
+
+        function showResetPopup() {
+            const overlay = document.getElementById('resetOverlay');
+            const card = document.getElementById('resetCard');
+            overlay.style.display = 'flex';
+            card.classList.add('shake-active');
+            
+            playTone(220, 'square', 0.5);
+            playTone(330, 'square', 0.5);
+            
+            bulkScoreWinners(false); 
+            
+            setTimeout(() => { card.classList.remove('shake-active'); }, 2000);
+        }
+
+        function confirmResetPopup() {
+            document.getElementById('resetOverlay').style.display = 'none';
+            forceNewRound(); 
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById("toast");
+            toast.innerText = message;
+            toast.className = "show";
+            setTimeout(() => { toast.className = toast.className.replace("show", ""); }, 3000);
+        }
+
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        function initDecks() {
+            currentActionDeck = shuffle([...DECKS_RAW.Action]);
+            currentRulesDeck = [];
+            Object.keys(DECKS_RAW.Rules).forEach(type => {
+                DECKS_RAW.Rules[type].forEach(text => {
+                    currentRulesDeck.push({ text, type });
+                });
+            });
+            shuffle(currentRulesDeck);
+            updateCounters();
+        }
+
+        function updateCounters() {
+            const aC = document.getElementById('actionCount');
+            const rC = document.getElementById('ruleCount');
+            if (aC) aC.innerText = `Cards Left: ${currentActionDeck.length}`;
+            if (rC) rC.innerText = `Cards Left: ${currentRulesDeck.length}`;
+        }
+
+        function updateButtonStates() {
+            const hasPlayers = players.length > 0;
+            const actionBtn = document.getElementById('drawActionBtn');
+            const ruleBtn = document.getElementById('drawRuleBtn');
+            const newRoundBtn = document.getElementById('newRoundBtn');
+
+            if (hasPlayers) {
+                actionBtn?.classList.remove('btn-disabled');
+            } else {
+                actionBtn?.classList.add('btn-disabled');
+            }
+
+            if (hasPlayers && isActionFlipped) {
+                ruleBtn?.classList.remove('btn-disabled');
+            } else {
+                ruleBtn?.classList.add('btn-disabled');
+            }
+
+            if (isActionFlipped || ruleStack.length > 0) {
+                newRoundBtn?.classList.remove('btn-disabled');
+            } else {
+                newRoundBtn?.classList.add('btn-disabled');
+            }
+        }
+
+        function forceNewRound() {
+            players = players.map(p => ({ ...p, out: false }));
+            softResetTable();
+            playTone(660, 'sine', 0.2);
+        }
+
+        function softResetTable() {
+            ruleStack = [];
+            isActionFlipped = false;
+            
+            localStorage.setItem('switchRuleStackV5', JSON.stringify(ruleStack));
+            localStorage.setItem('switchPlayersV5', JSON.stringify(players));
+            
+            updateStackUI();
+            updatePlayerList();
+            updateButtonStates();
+            
+            const actionCard = document.getElementById('actionCardInner');
+            const ruleCard = document.getElementById('ruleCardInner');
+            if (actionCard) actionCard.classList.remove('card-flipped');
+            if (ruleCard) ruleCard.classList.remove('card-flipped');
+            
+            setTimeout(() => {
+                const aT = document.getElementById('actionText');
+                const rT = document.getElementById('ruleText');
+                if (aT) aT.innerText = "";
+                if (rT) rT.innerText = "";
+            }, 600);
+        }
+
+        function drawAction() {
+            if (players.length === 0) {
+                showToast("Add a player first!");
+                return;
+            }
+            playTone(880, 'sine', 0.1);
+            const inner = document.getElementById('actionCardInner');
+            inner.classList.remove('card-flipped');
+            setTimeout(() => {
+                if (currentActionDeck.length === 0) currentActionDeck = shuffle([...DECKS_RAW.Action]);
+                document.getElementById('actionText').innerText = currentActionDeck.pop();
+                inner.classList.add('card-flipped');
+                isActionFlipped = true;
+                updateCounters();
+                updateButtonStates();
+            }, 300);
+        }
+
+        function drawRule() {
+            if (players.length === 0) {
+                showToast("Add a player first!");
+                return;
+            }
+            if (!isActionFlipped) {
+                showToast("Select an Action card first!");
+                return;
+            }
+            playTone(1100, 'sine', 0.1);
+            const inner = document.getElementById('ruleCardInner');
+            inner.classList.remove('card-flipped');
+            setTimeout(() => {
+                if (currentRulesDeck.length === 0) {
+                    Object.keys(DECKS_RAW.Rules).forEach(type => {
+                        DECKS_RAW.Rules[type].forEach(text => currentRulesDeck.push({ text, type }));
+                    });
+                    shuffle(currentRulesDeck);
+                }
+                const card = currentRulesDeck.pop();
+                
+                if (card.text.includes("Reset!")) {
+                    showResetPopup();
+                    return;
+                }
+
+                const front = document.getElementById('ruleCardFront');
+                const header = document.getElementById('ruleHeader');
+                const textEl = document.getElementById('ruleText');
+                
+                front.style.borderColor = COLORS[card.type].hex;
+                header.className = `w-full ${COLORS[card.type].bg} py-2 text-center font-bold uppercase text-sm chaos-font text-white`;
+                header.innerText = card.type;
+                textEl.innerText = card.text;
+                
+                ruleStack.push(card);
+                localStorage.setItem('switchRuleStackV5', JSON.stringify(ruleStack));
+                
+                inner.classList.add('card-flipped');
+                updateStackUI();
+                updateCounters();
+                updateButtonStates();
+            }, 300);
+        }
+
+        function addPlayer() {
+            const input = document.getElementById('playerNameInput');
+            const name = input.value.trim();
+            if (!name) return;
+            
+            playTone(523, 'sine', 0.1);
+            const color = PLAYER_PALETTE[players.length % PLAYER_PALETTE.length];
+            players.push({ id: Date.now(), name: name, score: 0, color: color, out: false });
+            input.value = '';
+            updatePlayerList();
+        }
+
+        function updatePlayerList() {
+            const list = document.getElementById('playerList');
+            if (!list) return;
+            list.innerHTML = '';
+            
+            const activeCount = players.filter(p => !p.out).length;
+
+            if (players.length === 0) {
+                list.innerHTML = `
+                    <div class="text-center py-8 text-gray-600 italic">
+                        <p class="text-sm">No players joined yet...</p>
+                        <p class="text-[10px] mt-2 font-bold uppercase">Add players below to begin!</p>
+                    </div>
+                `;
+            } else {
+                let sorted = [...players].sort((a, b) => (b.score - a.score) || a.name.localeCompare(b.name));
+
+                sorted.forEach(p => {
+                    const isWinner = activeCount === 1 && !p.out && players.length > 1;
+                    const pEl = document.createElement('div');
+                    pEl.className = `player-row bg-black rounded-xl overflow-hidden shadow-lg flex items-stretch border-2 ${p.out ? 'player-frozen' : ''}`;
+                    pEl.style.borderColor = isWinner ? '#FFD700' : (p.out ? '#38bdf8' : p.color);
+                    pEl.id = `row-${p.id}`;
+                    pEl.innerHTML = `
+                        <div onclick="openColorPicker(${p.id})" id="color-${p.id}" class="color-trigger w-8 flex-shrink-0" style="background-color: ${p.color}"></div>
+                        <div class="flex-1 min-w-0 p-2 flex items-center gap-2">
+                             <button onclick="toggleElimination(${p.id})" class="text-xl filter hover:scale-125 transition-transform" title="${p.out ? 'Unfreeze' : 'Freeze'} Player">
+                                ${p.out ? '❄️' : '🔥'}
+                             </button>
+                            <div class="flex flex-col flex-1">
+                                <input type="text" value="${p.name}" onchange="editPlayer(${p.id}, this.value)" class="bg-transparent border-none focus:ring-0 outline-none font-bold text-xl text-white w-full px-1">
+                                ${isWinner ? '<span class="text-[10px] text-yellow-500 font-bold uppercase ml-1 animate-pulse">👑 Last Active!</span>' : ''}
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 pr-2">
+                            <div class="flex flex-col items-center">
+                                <button onclick="changeScore(${p.id}, 1)" class="score-btn text-yellow-500"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="4"><path d="M5 15l7-7 7 7"/></svg></button>
+                                <span class="chaos-font text-3xl text-yellow-400 leading-none">${p.score}</span>
+                                <button onclick="changeScore(${p.id}, -1)" class="score-btn text-gray-500"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="4"><path d="M19 9l-7 7-7-7"/></svg></button>
+                            </div>
+                            <button onclick="removePlayer(${p.id})" class="text-red-500 opacity-20 hover:opacity-100 font-bold px-1 text-xl">×</button>
+                        </div>
+                    `;
+                    list.appendChild(pEl);
+                });
+            }
+            
+            localStorage.setItem('switchPlayersV5', JSON.stringify(players));
+            updateButtonStates();
+        }
+
+        function updateStackUI() {
+            const container = document.getElementById('ruleStackContainer');
+            const counter = document.getElementById('stackCounter');
+            if (!container || !counter) return;
+            
+            container.innerHTML = '';
+            counter.innerText = ruleStack.length;
+            
+            if (ruleStack.length === 0) {
+                container.innerHTML = `<p class="text-gray-600 italic py-12 w-full text-center text-sm font-sans uppercase tracking-widest">No active rules</p>`;
+            } else {
+                ruleStack.forEach((rule, idx) => {
+                    const card = document.createElement('div');
+                    card.className = `active-rule-mini flex-shrink-0 rounded-lg border-2 shadow-lg p-0 relative flex flex-col`;
+                    card.style.borderColor = COLORS[rule.type].hex;
+                    card.innerHTML = `
+                        <div class="w-full ${COLORS[rule.type].bg} text-[10px] py-1 font-bold uppercase text-white text-center chaos-font">${rule.type}</div>
+                        <div class="absolute -top-1 -right-1 bg-black text-white text-[10px] w-5 h-5 flex items-center justify-center rounded-full font-bold border border-white z-10 font-sans">${idx + 1}</div>
+                        <div class="flex-1 flex items-center justify-center p-2 text-center bg-white"><p class="text-lg font-bold italic leading-tight text-black font-sans">${rule.text}</p></div>
+                    `;
+                    container.appendChild(card);
+                });
+            }
+        }
+
+        function bulkScoreWinners(shouldShowToast = true) {
+            const winners = players.filter(p => !p.out);
+            if (winners.length === 0) {
+                if (shouldShowToast) showToast("No active players to score!");
+                return;
+            }
+            playTone(880, 'sine', 0.2, 0.2);
+            playTone(1320, 'sine', 0.3, 0.1);
+            winners.forEach(p => p.score++);
+            if (shouldShowToast) showToast(`+1 Point for ${winners.length} winners!`);
+            updatePlayerList();
+        }
+
+        window.toggleElimination = (id) => {
+            const p = players.find(p => p.id === id);
+            if (p) {
+                p.out = !p.out;
+                if (p.out) {
+                    playTone(200, 'sawtooth', 0.1, 0.05);
+                } else {
+                    playTone(600, 'sine', 0.1, 0.1);
+                }
+                updatePlayerList();
+            }
+        };
+
+        document.getElementById('newRoundBtn').addEventListener('click', forceNewRound);
+        document.getElementById('stackTitle').addEventListener('click', softResetTable);
+
+        document.getElementById('resetGameBtn').addEventListener('click', () => {
+            if (confirm("Reset everything? Scores will be wiped!")) {
+                players = players.map(p => ({ ...p, score: 0, out: false }));
+                initDecks();
+                softResetTable();
+                updatePlayerList();
+            }
+        });
+
+        document.getElementById('drawActionBtn').addEventListener('click', drawAction);
+        document.getElementById('drawRuleBtn').addEventListener('click', drawRule);
+        document.getElementById('addPlayerBtn').addEventListener('click', addPlayer);
+
+        document.getElementById('playerNameInput').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') addPlayer();
+        });
+
+        document.getElementById('bulkScoreBtn').addEventListener('click', () => bulkScoreWinners(true));
+
+        document.getElementById('globalColorPicker').addEventListener('input', (e) => {
+            if (currentEditingPlayerId) {
+                const p = players.find(p => p.id === currentEditingPlayerId);
+                if (p) { p.color = e.target.value; updatePlayerList(); }
+            }
+        });
+
+        window.openColorPicker = (id) => {
+            currentEditingPlayerId = id;
+            const p = players.find(p => p.id === id);
+            if (p) { 
+                const cp = document.getElementById('globalColorPicker');
+                cp.value = p.color;
+                cp.click();
+            }
+        };
+
+        window.changeScore = (id, amt) => {
+            const p = players.find(p => p.id === id);
+            if (p) { 
+                p.score = Math.max(0, p.score + amt); 
+                playTone(amt > 0 ? 1200 : 400, 'sine', 0.05);
+                updatePlayerList(); 
+            }
+        };
+
+        window.editPlayer = (id, val) => {
+            const p = players.find(p => p.id === id);
+            if (p) { p.name = val; updatePlayerList(); }
+        };
+
+        window.removePlayer = (id) => {
+            players = players.filter(p => p.id !== id);
+            updatePlayerList();
+        };
+
+        initDecks();
+        updatePlayerList();
+        updateStackUI();
+        updateButtonStates();
+    </script>
+</body>
+</html>
